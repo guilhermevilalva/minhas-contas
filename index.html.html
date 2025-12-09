@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Controle de Contas</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      background: #f5f5f5;
+    }
+    h1 {
+      text-align: center;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    #dataAtual {
+      text-align: right;
+      font-weight: bold;
+      margin-bottom: 10px;
+      color: #333;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+    .form-grid label {
+      font-size: 12px;
+      color: #555;
+      display: block;
+      margin-bottom: 3px;
+    }
+    .form-grid input, .form-grid select {
+      width: 100%;
+      padding: 6px;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+    button {
+      padding: 8px 14px;
+      border-radius: 4px;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    button#add-account {
+      background: #007bff;
+      color: #fff;
+      margin-top: 10px;
+    }
+    button#add-account:hover {
+      background: #0056b3;
+    }
+
+    .filters {
+      margin: 20px 0 10px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .filters label {
+      font-size: 14px;
+    }
+    .filters select {
+      padding: 5px;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 5px;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 8px;
+      border-bottom: 1px solid #ddd;
+      text-align: left;
+    }
+    th {
+      background: #f0f0f0;
+    }
+
+    .status-tag {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: bold;
+      color: #fff;
+      display: inline-block;
+    }
+    .status-vencida {
+      background: #dc3545; /* vermelho */
+    }
+    .status-a-vencer {
+      background: #ffc107; /* amarelo */
+      color: #000;
+    }
+    .status-a-pagar {
+      background: #0d6efd; /* azul */
+    }
+    .status-pago {
+      background: #198754; /* verde */
+    }
+
+    .actions button {
+      background: #198754;
+      color: #fff;
+      font-size: 12px;
+      margin-right: 4px;
+    }
+    .actions button.excluir {
+      background: #dc3545;
+    }
+    .actions button[disabled] {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    .summary {
+      margin-top: 15px;
+      display: flex;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+    .summary-item {
+      background: #f8f9fa;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid #e0e0e0;
+      font-size: 13px;
+    }
+    .summary-item span {
+      font-weight: bold;
+    }
+
+    .linha {
+      border-top: 1px solid #ddd;
+      margin: 15px 0;
+    }
+
+    .campo-oculto {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Controle de Contas</h1>
+    <div id="dataAtual"></div>
+
+    <!-- Formulário de cadastro -->
+    <h2>Lançar conta</h2>
+    <div class="form-grid">
+      <div>
+        <label for="descricao">Descrição</label>
+        <input type="text" id="descricao" placeholder="Ex: Luz, Internet, Escola" />
+      </div>
+
+      <div>
+        <label for="tipo">Tipo</label>
+        <select id="tipo">
+          <option value="Fixa">Fixa</option>
+          <option value="Parcelado">Parcelado</option>
+          <option value="Variável">Variável</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="valor">Valor (R$)</label>
+        <input type="number" id="valor" step="0.01" min="0" />
+      </div>
+
+      <!-- FIXA: data de vencimento (usa só o dia para recorrência mensal) -->
+      <div id="campoVencimentoFixa">
+        <label for="dataVencimentoFixa">Data de vencimento (Fixa)</label>
+        <input type="date" id="dataVencimentoFixa" />
+      </div>
+
+      <!-- PARCELADO: data da 1ª parcela -->
+      <div id="campoVencimentoParcelado" class="campo-oculto">
+        <label for="dataVencimentoParcelada">Data do vencimento da 1ª parcela</label>
+        <input type="date" id="dataVencimentoParcelada" />
+      </div>
+
+      <div id="campoParcelaAtual" class="campo-oculto">
+        <label for="parcelaAtual">Parcela atual</label>
+        <input type="number" id="parcelaAtual" min="1" value="1" />
+      </div>
+
+      <div id="campoParcelasTotais" class="campo-oculto">
+        <label for="parcelasTotais">Parcelas totais</label>
+        <input type="number" id="parcelasTotais" min="1" value="1" />
+      </div>
+
+      <!-- VARIÁVEL: data de vencimento (dia/mês; valor definido no mês) -->
+      <div id="campoVencimentoVariavel" class="campo-oculto">
+        <label for="dataVencimentoVariavel">Data de vencimento (Variável)</label>
+        <input type="date" id="dataVencimentoVariavel" />
+      </div>
+    </div>
+
+    <button id="add-account">Adicionar conta</button>
+
+    <div class="linha"></div>
+
+    <!-- Filtros -->
+    <div class="filters">
+      <label for="statusFilter">Situação:</label>
+      <select id="statusFilter">
+        <option value="todas">Todas</option>
+        <option value="em_aberto">Em aberto</option>
+        <option value="paga">Paga</option>
+        <option value="historico">Histórico</option>
+      </select>
+    </div>
+
+    <!-- Resumo -->
+    <div class="summary">
+      <div class="summary-item">
+        Vencidas: R$ <span id="totalVencidas">0,00</span>
+      </div>
+      <div class="summary-item">
+        A vencer (próx. 7 dias): R$ <span id="totalAVencer">0,00</span>
+      </div>
+      <div class="summary-item">
+        A pagar (futuras): R$ <span id="totalAPagar">0,00</span>
+      </div>
+      <div class="summary-item">
+        Pagas: R$ <span id="totalPagas">0,00</span>
+      </div>
+    </div>
+
+    <!-- Tabela -->
+    <table>
+      <thead>
+        <tr>
+          <th>Descrição</th>
+          <th>Tipo</th>
+          <th>Parcela</th>
+          <th>Vencimento</th>
+          <th>Valor (R$)</th>
+          <th>Situação (prazo)</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody">
+        <!-- Linhas via JS -->
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    let contas = [];
+    let indiceEdicao = null; // índice no array
+
+    function salvarContas() {
+      localStorage.setItem('controleContas', JSON.stringify(contas));
+    }
+
+    function carregarContas() {
+      const contasSalvas = localStorage.getItem('controleContas');
+      if (contasSalvas) {
+        try {
+          contas = JSON.parse(contasSalvas);
+        } catch (e) {
+          contas = [];
+        }
+      }
+    }
+
+    function formatCurrency(value) {
+      return value.toLocaleString('pt-BR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    // Data de hoje no topo
+    function exibirDataAtual() {
+      const hoje = new Date();
+      const dia = String(hoje.getDate()).padStart(2, '0');
+      const mes = String(hoje.getMonth() + 1).padStart(2, '0');
+      const ano = hoje.getFullYear();
+      document.getElementById('dataAtual').textContent =
+        `Data de hoje: ${dia}/${mes}/${ano}`;
+    }
+
+    // Helper: Date só com ano/mês/dia
+    function soData(d) {
+      const nd = new Date(d);
+      nd.setHours(0,0,0,0);
+      return nd;
+    }
+
+    // FIXA: vencimento no mês atual, usando apenas o dia cadastrado
+    function vencimentoFixaMesAtual(conta) {
+      const hoje = soData(new Date());
+      const ano = hoje.getFullYear();
+      const mes = hoje.getMonth();
+      const venc = new Date(ano, mes, conta.diaVencimento);
+      venc.setHours(0,0,0,0);
+      return venc;
+    }
+
+    // VARIÁVEL: vencimento é a data cadastrada (dia/mês/ano),
+    // e só aparece naquele mês específico.
+    function vencimentoVariavel(conta) {
+      const v = soData(conta.vencimento);
+      return v;
+    }
+
+    // Regras de visibilidade na lista PRINCIPAL (Em aberto / Todas)
+    function contaVisivelNaListaPrincipal(conta) {
+      const hoje = soData(new Date());
+
+      if (conta.tipo === 'Parcelado') {
+        const venc = soData(conta.vencimento);
+        const primeiroDoMes = new Date(venc.getFullYear(), venc.getMonth(), 1);
+        primeiroDoMes.setHours(0,0,0,0);
+        // Só aparece a partir do 1º dia do mês de vencimento
+        return hoje >= primeiroDoMes;
+      }
+
+      if (conta.tipo === 'Fixa') {
+        // Conta fixa é mensal, aparece todos os meses (a partir do dia 01).
+        // Como hoje sempre é >= 01 do mês atual, será sempre visível.
+        return true;
+      }
+
+      if (conta.tipo === 'Variável') {
+        const venc = vencimentoVariavel(conta);
+        const mesmoMes =
+          hoje.getFullYear() === venc.getFullYear() &&
+          hoje.getMonth() === venc.getMonth();
+
+        if (!mesmoMes) return false;
+
+        const primeiroDoMes = new Date(venc.getFullYear(), venc.getMonth(), 1);
+        primeiroDoMes.setHours(0,0,0,0);
+        // Só aparece a partir de 01 do mês de vencimento
+        return hoje >= primeiroDoMes;
+      }
+
+      return true;
+    }
+
+    // Situação de PRAZO (para cor/etiqueta)
+    function calcularPrazo(conta) {
+      if (conta.situacao === 'Paga') {
+        return 'Paga';
+      }
+
+      const hoje = soData(new Date());
+      let venc;
+
+      if (conta.tipo === 'Fixa') {
+        venc = vencimentoFixaMesAtual(conta);
+      } else if (conta.tipo === 'Variável') {
+        venc = vencimentoVariavel(conta);
+      } else if (conta.tipo === 'Parcelado') {
+        venc = soData(conta.vencimento);
+      } else {
+        venc = soData(conta.vencimento || new Date());
+      }
+
+      const diffMs = venc - hoje;
+      const diffDias = diffMs / (1000 * 60 * 60 * 24);
+
+      if (diffDias < 0) {
+        return 'VENCIDA';
+      } else if (diffDias <= 7) {
+        return 'A VENCER';
+      } else {
+        return 'A PAGAR';
+      }
+    }
+
+    function getStatusClass(prazo) {
+      switch (prazo) {
+        case 'VENCIDA': return 'status-vencida';
+        case 'A VENCER': return 'status-a-vencer';
+        case 'A PAGAR': return 'status-a-pagar';
+        case 'Paga': return 'status-pago';
+        default: return '';
+      }
+    }
+
+    function atualizarResumo() {
+      let totalVencidas = 0;
+      let totalAVencer = 0;
+      let totalAPagar = 0;
+      let totalPagas = 0;
+
+      contas.forEach(c => {
+        // resumo só considera contas "Em aberto" para os três primeiros
+        const prazo = calcularPrazo(c);
+        const valor = c.valor || 0;
+
+        if (c.situacao === 'Em aberto') {
+          if (prazo === 'VENCIDA') totalVencidas += valor;
+          if (prazo === 'A VENCER') totalAVencer += valor;
+          if (prazo === 'A PAGAR') totalAPagar += valor;
+        }
+
+        if (c.situacao === 'Paga') {
+          totalPagas += valor;
+        }
+      });
+
+      document.getElementById('totalVencidas').textContent = formatCurrency(totalVencidas);
+      document.getElementById('totalAVencer').textContent = formatCurrency(totalAVencer);
+      document.getElementById('totalAPagar').textContent = formatCurrency(totalAPagar);
+      document.getElementById('totalPagas').textContent = formatCurrency(totalPagas);
+    }
+
+    function renderTabela() {
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = '';
+
+      const filtro = document.getElementById('statusFilter').value;
+
+      contas.forEach((conta, index) => {
+        const prazo = calcularPrazo(conta);
+
+        // Filtro por situação (negócio)
+        if (filtro === 'em_aberto' && conta.situacao !== 'Em aberto') {
+          return;
+        }
+        if ((filtro === 'paga' || filtro === 'historico') && conta.situacao !== 'Paga') {
+          return;
+        }
+        // Na lista principal (todas/em_aberto/paga) respeitamos as regras de visibilidade;
+        // no histórico, queremos ver todas pagas, independente do mês de vencimento.
+        if (filtro !== 'historico' && !contaVisivelNaListaPrincipal(conta)) {
+          return;
+        }
+
+        const tr = document.createElement('tr');
+
+        const tdDesc = document.createElement('td');
+        tdDesc.textContent = conta.descricao;
+
+        const tdTipo = document.createElement('td');
+        tdTipo.textContent = conta.tipo;
+
+        const tdParcela = document.createElement('td');
+        if (conta.tipo === 'Parcelado') {
+          tdParcela.textContent = `${conta.parcelaAtual}/${conta.parcelasTotais}`;
+        } else {
+          tdParcela.textContent = '-';
+        }
+
+        const tdVenc = document.createElement('td');
+        let dataVencExibicao = '';
+
+        if (conta.tipo === 'Fixa') {
+          const dataVenc = vencimentoFixaMesAtual(conta);
+          dataVencExibicao = dataVenc.toLocaleDateString('pt-BR');
+        } else if (conta.tipo === 'Variável') {
+          const dataVenc = vencimentoVariavel(conta);
+          dataVencExibicao = dataVenc.toLocaleDateString('pt-BR');
+        } else if (conta.tipo === 'Parcelado') {
+          const dataVenc = soData(conta.vencimento);
+          dataVencExibicao = dataVenc.toLocaleDateString('pt-BR');
+        }
+
+        tdVenc.textContent = dataVencExibicao;
+
+        const tdValor = document.createElement('td');
+        if (conta.tipo === 'Variável') {
+          tdValor.textContent = conta.valor ? formatCurrency(conta.valor) : '';
+        } else {
+          tdValor.textContent = formatCurrency(conta.valor || 0);
+        }
+
+        const tdSituacao = document.createElement('td');
+        const span = document.createElement('span');
+        span.textContent = prazo;
+        span.className = 'status-tag ' + getStatusClass(prazo);
+        tdSituacao.appendChild(span);
+
+        const tdAcoes = document.createElement('td');
+        tdAcoes.className = 'actions';
+
+        const btnPagar = document.createElement('button');
+        btnPagar.textContent = 'Pagar';
+        btnPagar.onclick = () => marcarComoPago(index);
+        if (conta.situacao === 'Paga') {
+          btnPagar.disabled = true;
+        }
+
+        const btnEditar = document.createElement('button');
+        btnEditar.textContent = 'Editar';
+        btnEditar.onclick = () => iniciarEdicao(index);
+
+        const btnExcluir = document.createElement('button');
+        btnExcluir.textContent = 'Excluir';
+        btnExcluir.classList.add('excluir');
+        btnExcluir.onclick = () => excluirConta(index);
+
+        tdAcoes.appendChild(btnPagar);
+        tdAcoes.appendChild(btnEditar);
+        tdAcoes.appendChild(btnExcluir);
+
+        tr.appendChild(tdDesc);
+        tr.appendChild(tdTipo);
+        tr.appendChild(tdParcela);
+        tr.appendChild(tdVenc);
+        tr.appendChild(tdValor);
+        tr.appendChild(tdSituacao);
+        tr.appendChild(tdAcoes);
+
+        tbody.appendChild(tr);
+      });
+
+      atualizarResumo();
+    }
+
+    function marcarComoPago(index) {
+      contas[index].situacao = 'Paga';
+      salvarContas();
+      renderTabela();
+    }
+
+    function iniciarEdicao(index) {
+      const conta = contas[index];
+      indiceEdicao = index;
+
+      document.getElementById('descricao').value = conta.descricao;
+      document.getElementById('tipo').value = conta.tipo;
+      document.getElementById('valor').value = conta.valor || '';
+
+      atualizarCamposPorTipo();
+
+      if (conta.tipo === 'Fixa') {
+        // reconstruímos uma data para edição com um mês/ano qualquer,
+        // usando apenas o dia salvo
+        const hoje = soData(new Date());
+        const ano = hoje.getFullYear();
+        const mes = hoje.getMonth();
+        const data = new Date(ano, mes, conta.diaVencimento);
+        document.getElementById('dataVencimentoFixa').value = data.toISOString().slice(0,10);
+      } else if (conta.tipo === 'Parcelado') {
+        document.getElementById('dataVencimentoParcelada').value = conta.vencimento;
+        document.getElementById('parcelaAtual').value = conta.parcelaAtual;
+        document.getElementById('parcelasTotais').value = conta.parcelasTotais;
+      } else if (conta.tipo === 'Variável') {
+        document.getElementById('dataVencimentoVariavel').value = conta.vencimento;
+      }
+
+      document.getElementById('add-account').textContent = 'Salvar edição';
+    }
+
+    function excluirConta(index) {
+      if (confirm('Tem certeza que deseja excluir esta conta?')) {
+        contas.splice(index, 1);
+        salvarContas();
+        renderTabela();
+      }
+    }
+
+    function limparFormulario() {
+      document.getElementById('descricao').value = '';
+      document.getElementById('valor').value = '';
+      document.getElementById('dataVencimentoFixa').value = '';
+      document.getElementById('dataVencimentoParcelada').value = '';
+      document.getElementById('parcelaAtual').value = '1';
+      document.getElementById('parcelasTotais').value = '1';
+      document.getElementById('dataVencimentoVariavel').value = '';
+      document.getElementById('tipo').value = 'Fixa';
+      indiceEdicao = null;
+      document.getElementById('add-account').textContent = 'Adicionar conta';
+      atualizarCamposPorTipo();
+    }
+
+    function atualizarCamposPorTipo() {
+      const tipo = document.getElementById('tipo').value;
+      const campoFixa = document.getElementById('campoVencimentoFixa');
+      const campoParcelado = document.getElementById('campoVencimentoParcelado');
+      const campoParcelaAtual = document.getElementById('campoParcelaAtual');
+      const campoParcelasTotais = document.getElementById('campoParcelasTotais');
+      const campoVariavel = document.getElementById('campoVencimentoVariavel');
+
+      if (tipo === 'Fixa') {
+        campoFixa.classList.remove('campo-oculto');
+        campoParcelado.classList.add('campo-oculto');
+        campoParcelaAtual.classList.add('campo-oculto');
+        campoParcelasTotais.classList.add('campo-oculto');
+        campoVariavel.classList.add('campo-oculto');
+      } else if (tipo === 'Parcelado') {
+        campoFixa.classList.add('campo-oculto');
+        campoParcelado.classList.remove('campo-oculto');
+        campoParcelaAtual.classList.remove('campo-oculto');
+        campoParcelasTotais.classList.remove('campo-oculto');
+        campoVariavel.classList.add('campo-oculto');
+      } else if (tipo === 'Variável') {
+        campoFixa.classList.add('campo-oculto');
+        campoParcelado.classList.add('campo-oculto');
+        campoParcelaAtual.classList.add('campo-oculto');
+        campoParcelasTotais.classList.add('campo-oculto');
+        campoVariavel.classList.remove('campo-oculto');
+      }
+    }
+
+    function adicionarOuEditarConta() {
+      const descricao = document.getElementById('descricao').value.trim();
+      const tipo = document.getElementById('tipo').value;
+      const valor = parseFloat(document.getElementById('valor').value || '0');
+
+      if (!descricao) {
+        alert('Preencha a descrição.');
+        return;
+      }
+
+      if ((tipo === 'Fixa' || tipo === 'Parcelado') && valor <= 0) {
+        alert('Informe um valor maior que zero para esse tipo de conta.');
+        return;
+      }
+
+      if (tipo === 'Fixa') {
+        const dataStr = document.getElementById('dataVencimentoFixa').value;
+        if (!dataStr) {
+          alert('Informe a data de vencimento da conta fixa.');
+          return;
+        }
+        const data = soData(dataStr);
+        const dia = data.getDate();
+
+        const conta = {
+          descricao,
+          tipo: 'Fixa',
+          valor,
+          diaVencimento: dia,
+          situacao: (indiceEdicao !== null && contas[indiceEdicao].situacao) || 'Em aberto'
+        };
+
+        if (indiceEdicao === null) {
+          contas.push(conta);
+        } else {
+          contas[indiceEdicao] = conta;
+        }
+
+      } else if (tipo === 'Parcelado') {
+        const dataVencimentoStr = document.getElementById('dataVencimentoParcelada').value;
+        const parcelaAtual = parseInt(document.getElementById('parcelaAtual').value || '1');
+        const parcelasTotais = parseInt(document.getElementById('parcelasTotais').value || '1');
+
+        if (!dataVencimentoStr) {
+          alert('Informe a data de vencimento da 1ª parcela.');
+          return;
+        }
+        if (parcelasTotais < 1) {
+          alert('Quantidade de parcelas deve ser pelo menos 1.');
+          return;
+        }
+        if (parcelaAtual < 1 || parcelaAtual > parcelasTotais) {
+          alert('Parcela atual deve estar entre 1 e o total de parcelas.');
+          return;
+        }
+
+        const dataBase = soData(dataVencimentoStr);
+
+        if (indiceEdicao === null) {
+          // nova conta parcelada: gera todas as parcelas
+          for (let i = 1; i <= parcelasTotais; i++) {
+            const dataParcela = new Date(dataBase);
+            dataParcela.setMonth(dataParcela.getMonth() + (i - 1));
+            const contaParcela = {
+              descricao,
+              tipo: 'Parcelado',
+              valor,
+              vencimento: dataParcela.toISOString().slice(0,10),
+              parcelaAtual: i,
+              parcelasTotais,
+              situacao: 'Em aberto'
+            };
+            contas.push(contaParcela);
+          }
+        } else {
+          // edição de uma parcela
+          const conta = {
+            descricao,
+            tipo: 'Parcelado',
+            valor,
+            vencimento: dataBase.toISOString().slice(0,10),
+            parcelaAtual,
+            parcelasTotais,
+            situacao: contas[indiceEdicao].situacao || 'Em aberto'
+          };
+          contas[indiceEdicao] = conta;
+        }
+
+      } else if (tipo === 'Variável') {
+        const dataStr = document.getElementById('dataVencimentoVariavel').value;
+        if (!dataStr) {
+          alert('Informe a data de vencimento da conta variável.');
+          return;
+        }
+
+        const conta = {
+          descricao,
+          tipo: 'Variável',
+          valor: isNaN(valor) ? 0 : valor, // pode começar 0 / em branco
+          vencimento: dataStr,             // data completa: só aparece no mês correspondente
+          situacao: (indiceEdicao !== null && contas[indiceEdicao].situacao) || 'Em aberto'
+        };
+
+        if (indiceEdicao === null) {
+          contas.push(conta);
+        } else {
+          contas[indiceEdicao] = conta;
+        }
+      }
+
+      salvarContas();
+      limparFormulario();
+      renderTabela();
+    }
+
+    document.getElementById('add-account').addEventListener('click', adicionarOuEditarConta);
+    document.getElementById('statusFilter').addEventListener('change', renderTabela);
+    document.getElementById('tipo').addEventListener('change', atualizarCamposPorTipo);
+
+    // Inicialização
+    carregarContas();
+    atualizarCamposPorTipo();
+    exibirDataAtual();
+    renderTabela();
+  </script>
+</body>
+</html>
